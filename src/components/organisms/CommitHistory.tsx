@@ -5,10 +5,10 @@ import { CommitDiffPanel } from './CommitDiffPanel'
 import { AuthorAvatar } from '../atoms/AuthorAvatar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GitCommitHorizontal, Search, Tag, Cloud, Check } from 'lucide-react'
-import { buildCommitGraph, graphColors as lanePalette } from '../../lib/commitGraph'
+import { buildCommitGraph, graphColors } from '../../lib/commitGraph'
 import type { History } from '../../types/git'
 import { Button } from '../atoms/Button'
-import { useTheme } from '../../hooks/useTheme'
+import type { CSSProperties } from 'react'
 
 const rowHeight = 32
 const nodeY = rowHeight / 2
@@ -44,12 +44,6 @@ export function CommitHistory({
   onMore: () => void
   filterRef: React.RefObject<HTMLInputElement | null>
 }) {
-  const { accent } = useTheme()
-  const paletteStart = { green: 0, blue: 2, purple: 3, pink: 5, orange: 6 }[accent]
-  const graphColors = lanePalette.map((_, index) =>
-    index === 0 ? 'var(--accent)' : lanePalette[(paletteStart + index) % lanePalette.length]
-  )
-
   const [menu, setMenu] = useState<{ hash: string; x: number; y: number; trigger: HTMLButtonElement } | null>(null)
   const dismissMenu = useCallback(() => setMenu(null), [])
   const [tagTarget, setTagTarget] = useState<History['commits'][number] | null>(null)
@@ -245,9 +239,10 @@ export function CommitHistory({
                       .map((ref) => (
                         <span
                           key={ref}
-                          className={`git-ref${ref.startsWith('tag: ') ? ' git-ref-tag' : ''}${syncedBranches.has(ref) ? ' git-ref-synced' : ''}${ref === activeBranch ? ' git-ref-active' : ''}`}
+                          className={`git-ref${ref.startsWith('tag: ') ? ' git-ref-tag' : ''}${syncedBranches.has(ref) ? ' git-ref-synced' : ''}`}
                           aria-label={syncedBranches.has(ref) ? `${ref}, synced with origin` : ref}
                           title={syncedBranches.has(ref) ? `${ref} · Synced with origin/${ref}` : ref}
+                          style={{ '--ref-lane': graphColors[row.color] } as CSSProperties}
                         >
                           {ref === activeBranch && <Check size={11} aria-label="Active branch" />}
                           {ref.startsWith('tag: ') && <Tag size={10} aria-hidden="true" />}

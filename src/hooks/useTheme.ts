@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
-import { getAppearance, setAccent, setTheme, subscribeTheme } from '../services/theme'
+import { getTheme, setTheme, subscribeTheme } from '../services/theme'
 
 export function useTheme() {
-  const appearance = useSyncExternalStore(subscribeTheme, getAppearance)
+  const theme = useSyncExternalStore(subscribeTheme, getTheme)
 
-  return { ...appearance, setTheme, setAccent }
+  return { theme, setTheme }
 }

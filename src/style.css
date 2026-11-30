@@ -18,7 +18,7 @@
   --control-border: #dedede;
   --hover-strong: #e5e5e5;
   --icon: #555555;
-  --indicator: #666666;
+  --indicator: var(--accent);
   --raised: #ffffff;
   --faint: #777777;
   --overlay: #17171750;
@@ -27,16 +27,18 @@
   --notice-bg: #faf6f0;
   --notice-text: #6e5846;
   --sidebar: #f7f7f7;
-  --focus: var(--action);
+  --focus: var(--accent);
   --neutral-selected: #efefef;
   --selected: var(--neutral-selected);
   --radius-inner: 8px;
   --radius-control: 10px;
   --radius-surface: 16px;
   --radius-dialog: 22px;
-  --accent: #0d8a4b;
-  --action: color-mix(in srgb, var(--accent) 76%, #141414);
-  --action-hover: color-mix(in srgb, var(--action) 88%, #141414);
+  --accent: #121212;
+  --action-border: var(--accent);
+  --action-hover: color-mix(in srgb, var(--accent) 85%, white);
+  --branch-badge: #0d8a4b;
+  accent-color: var(--accent);
   --control-transition: 140ms ease-out;
 }
 :root[data-theme='dark'] {
@@ -60,7 +62,9 @@
   --notice-bg: #322d24;
   --notice-text: #d5b98e;
   --sidebar: #202020;
-  --focus: color-mix(in srgb, var(--accent) 65%, #fff);
+  --focus: color-mix(in srgb, var(--accent) 35%, white);
+  --action-border: #777777;
+  --branch-badge: #7bc995;
   --neutral-selected: #303030;
   --selected: var(--neutral-selected);
 }
@@ -140,8 +144,8 @@ button:focus-visible,
   outline-offset: -2px;
 }
 .primary {
-  border-color: transparent;
-  background: var(--action);
+  border-color: var(--action-border);
+  background: var(--accent);
   color: #fff;
 }
 .primary:hover {
@@ -521,41 +525,6 @@ header .theme-toggle svg {
 
 /* A fixed height keeps the popup still while the highlight moves between tabs. */
 
-:root[data-accent='pink'],
-[data-swatch='pink'] {
-  --accent: #db4aa6;
-}
-
-:root[data-accent='blue'],
-[data-swatch='blue'] {
-  --accent: #1d8dba;
-}
-
-:root[data-accent='orange'],
-[data-swatch='orange'] {
-  --accent: #f2571d;
-}
-
-:root[data-accent='green'],
-[data-swatch='green'] {
-  --accent: #0d8a4b;
-}
-
-:root[data-accent='purple'],
-[data-swatch='purple'] {
-  --accent: #986dc4;
-}
-
-:root[data-accent] {
-  --focus: var(--action);
-  --indicator: var(--accent);
-  --selected: color-mix(in srgb, var(--accent) 16%, var(--background));
-}
-
-:root[data-theme='dark'][data-accent] {
-  --focus: color-mix(in srgb, var(--accent) 65%, #fff);
-}
-
 .window-controls {
   display: flex;
   align-items: stretch;
@@ -610,19 +579,18 @@ header .theme-toggle svg {
   border: 0;
   border-radius: 999px;
   background: var(--border);
-  accent-color: var(--accent);
 }
 .update-progress progress::-webkit-progress-bar {
   background: var(--border);
   border-radius: 999px;
 }
 .update-progress progress::-webkit-progress-value {
-  background: var(--accent);
+  background: var(--focus);
   border-radius: 999px;
   transition: width 150ms ease;
 }
 .update-progress progress::-moz-progress-bar {
-  background: var(--accent);
+  background: var(--focus);
   border-radius: 999px;
 }
 .update-progress span {
@@ -1082,7 +1050,7 @@ header .theme-toggle svg {
   margin-left: auto;
 }
 .git-ref {
-  --ref-tint: var(--secondary);
+  --ref-tint: var(--ref-lane, var(--secondary));
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1092,14 +1060,14 @@ header .theme-toggle svg {
   border: 1px solid color-mix(in srgb, var(--ref-tint) 28%, var(--background));
   border-radius: 999px;
   background: color-mix(in srgb, var(--ref-tint) 12%, var(--background));
-  color: var(--text);
+  color: color-mix(in srgb, var(--ref-tint) 52%, black);
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
 }
-.git-ref-active {
-  --ref-tint: var(--accent);
+:root[data-theme='dark'] .git-ref {
+  color: color-mix(in srgb, var(--ref-tint) 68%, white);
 }
 .git-ref-tag {
   --ref-tint: #9468d4;
@@ -1109,7 +1077,6 @@ header .theme-toggle svg {
   text-overflow: ellipsis;
 }
 .git-ref > svg {
-  color: color-mix(in srgb, var(--ref-tint) 40%, var(--text));
   flex-shrink: 0;
 }
 .git-commit-author {
@@ -1929,7 +1896,7 @@ html.changes-resizing * {
   left: 0;
   height: 3px;
   width: 100%;
-  background: var(--accent);
+  background: var(--focus);
   transform-origin: left;
   animation: git-notice-countdown 2500ms linear forwards;
 }
@@ -1991,7 +1958,6 @@ html.changes-resizing * {
   flex: 0 0 14px;
   margin: 0;
   padding: 0;
-  accent-color: var(--accent);
 }
 .git-ai-suggestion {
   padding: 12px;
@@ -2014,7 +1980,8 @@ html.changes-resizing * {
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: #27814a;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--action-border);
   color: #fff;
   font-size: 10px;
   font-weight: 600;
@@ -2023,6 +1990,7 @@ html.changes-resizing * {
 }
 .git-push-badge.neutral {
   background: var(--hover-strong);
+  box-shadow: none;
   color: var(--secondary);
 }
 
@@ -2036,16 +2004,16 @@ html.changes-resizing * {
   padding: 0 5px;
   margin-right: 5px;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--accent) 15%, var(--background));
-  color: var(--accent);
+  background: color-mix(in srgb, var(--branch-badge) 15%, var(--background));
+  color: var(--branch-badge);
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .git-branch-row.current .git-branch-incoming {
-  background: color-mix(in srgb, var(--accent) 24%, var(--background));
-  color: var(--accent);
+  background: color-mix(in srgb, var(--branch-badge) 24%, var(--background));
+  color: var(--branch-badge);
 }
 .git-branch-row .git-branch-incoming svg {
   color: inherit;
@@ -2310,8 +2278,8 @@ html.changes-resizing * {
   overflow: hidden;
 }
 .settings-theme-card[aria-pressed='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
   background: var(--background);
 }
 .settings-theme-preview {
@@ -2319,6 +2287,7 @@ html.changes-resizing * {
   --preview-background: #fdfdfd;
   --preview-sidebar: #f3f3f3;
   --preview-detail: #dedede;
+  --preview-accent: var(--accent);
   display: flex;
   height: 90px;
   border: 1px solid var(--preview-border);
@@ -2331,6 +2300,7 @@ html.changes-resizing * {
   --preview-background: #1b1b1b;
   --preview-sidebar: #242424;
   --preview-detail: #424242;
+  --preview-accent: #a0a0a0;
 }
 .settings-preview-sidebar {
   display: flex;
@@ -2347,7 +2317,7 @@ html.changes-resizing * {
   background: var(--preview-detail);
 }
 .settings-preview-sidebar i:first-child {
-  background: var(--accent);
+  background: var(--preview-accent);
 }
 .settings-preview-table {
   display: grid;
@@ -2359,7 +2329,7 @@ html.changes-resizing * {
   border-bottom: 1px solid var(--preview-border);
 }
 .settings-preview-table i:first-child {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--preview-accent) 16%, transparent);
 }
 .settings-theme-caption {
   display: flex;
@@ -2369,46 +2339,12 @@ html.changes-resizing * {
   color: var(--text);
   font-weight: var(--weight-medium);
 }
-.settings-theme-caption svg,
-.settings-accent-swatch svg {
-  visibility: hidden;
-}
-[aria-pressed='true'] > .settings-theme-caption svg,
-[aria-pressed='true'] > .settings-accent-swatch svg {
-  visibility: visible;
-}
 .settings-theme-caption svg {
-  color: var(--accent);
+  visibility: hidden;
+  color: var(--focus);
 }
-.settings-theme-accents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-}
-.settings-accent-option {
-  flex: 1 1 64px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 12px 8px;
-  height: auto;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--background);
-}
-.settings-accent-option[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--selected);
-}
-.settings-accent-swatch {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: #fff;
-  background: var(--accent);
+[aria-pressed='true'] > .settings-theme-caption svg {
+  visibility: visible;
 }
 .settings-dialog.git-dialog {
   padding: 0;
@@ -2567,7 +2503,7 @@ html.changes-resizing * {
   background: var(--soft);
 }
 .settings-shortcut-row > button[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--focus);
   background: var(--selected);
 }
 .settings-shortcut-error {
@@ -2587,7 +2523,6 @@ html.changes-resizing * {
   padding: 0;
   margin: 0;
   flex-shrink: 0;
-  accent-color: var(--accent);
 }
 
 .git-branch-row .git-branch-warning {
@@ -2639,7 +2574,7 @@ html.changes-resizing * {
   min-height: 240px;
 }
 .git-startup-mark {
-  color: var(--accent);
+  color: var(--focus);
 }
 .git-startup-loading h1 {
   margin: 0;

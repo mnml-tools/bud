@@ -10,7 +10,7 @@ import type { History } from '../../types/git'
 import { Button } from '../atoms/Button'
 import { useTheme } from '../../hooks/useTheme'
 
-const rowHeight = 28
+const rowHeight = 32
 const nodeY = rowHeight / 2
 const commitDateFormat = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
@@ -248,11 +248,10 @@ export function CommitHistory({
                           className={`git-ref${ref.startsWith('tag: ') ? ' git-ref-tag' : ''}${syncedBranches.has(ref) ? ' git-ref-synced' : ''}${ref === activeBranch ? ' git-ref-active' : ''}`}
                           aria-label={syncedBranches.has(ref) ? `${ref}, synced with origin` : ref}
                           title={syncedBranches.has(ref) ? `${ref} · Synced with origin/${ref}` : ref}
-                          style={{ color: ref.startsWith('tag: ') ? '#a17de0' : graphColors[row.color] }}
                         >
                           {ref === activeBranch && <Check size={11} aria-label="Active branch" />}
                           {ref.startsWith('tag: ') && <Tag size={10} aria-hidden="true" />}
-                          {ref.startsWith('tag: ') ? ref.slice(5) : ref}
+                          <span>{ref.startsWith('tag: ') ? ref.slice(5) : ref}</span>
                           {syncedBranches.has(ref) && <Cloud size={11} aria-hidden="true" />}
                         </span>
                       ))}

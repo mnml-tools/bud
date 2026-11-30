@@ -1,6 +1,6 @@
 import type { Commit } from '../types/git.ts'
 
-export const graphColors = ['#36a269', '#4db4ac', '#579ed2', '#6388cf', '#d96868', '#dc7f9d', '#df9861', '#b7a646']
+export const graphColors = ['#397bd9', '#309252', '#c36c27', '#c6539a', '#a78112', '#d65555']
 
 export type GraphLine = { from: number; to: number; color: number; endsAtNode?: boolean }
 

@@ -55,7 +55,7 @@ test('octopus merges, disconnected roots and page boundaries have valid lanes', 
   }
 })
 
-test('reused lanes keep their color and the main lane returns to green after a merge', () => {
+test('reused lanes keep their color and the main lane returns to its original color after a merge', () => {
   const graph = buildCommitGraph([
     commit('merge2', 'main2', 'feature2'),
     commit('feature2', 'main2'),

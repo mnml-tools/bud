@@ -3,45 +3,29 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 
 export const modes = ['light', 'dark'] as const
 
-export const accents = ['pink', 'blue', 'orange', 'green', 'purple'] as const
-
 export type Theme = (typeof modes)[number]
 
-export type Accent = (typeof accents)[number]
-
 const themeKey = 'bud.theme'
-const accentKey = 'bud.accent'
 const listeners = new Set<() => void>()
 
-function readPreference<T extends string>(key: string, options: readonly T[], fallback: T): T {
+function readTheme(): Theme {
   try {
-    const stored = localStorage.getItem(key)
-    return options.find((option) => option === stored) ?? fallback
+    const stored = localStorage.getItem(themeKey)
+    return modes.find((mode) => mode === stored) ?? 'light'
   } catch {
-    return fallback
+    return 'light'
   }
 }
 
-function readAppearance() {
-  return {
-    theme: readPreference(themeKey, modes, 'light'),
-    accent: readPreference(accentKey, accents, 'green')
-  }
-}
-
-let current = readAppearance()
+let current = readTheme()
 
 function applyMode() {
-  document.documentElement.dataset.theme = current.theme
+  document.documentElement.dataset.theme = current
 
   if (isTauri())
     getCurrentWindow()
-      .setTheme(current.theme)
+      .setTheme(current)
       .catch((error) => console.error('Unable to update native window theme:', error))
-}
-
-function applyAccent() {
-  document.documentElement.dataset.accent = current.accent
 }
 
 function notify() {
@@ -57,9 +41,8 @@ function persist(key: string, value: string) {
 }
 
 applyMode()
-applyAccent()
 
-export const getAppearance = () => current
+export const getTheme = () => current
 
 export function subscribeTheme(listener: () => void) {
   listeners.add(listener)
@@ -70,24 +53,16 @@ export function subscribeTheme(listener: () => void) {
 }
 
 export function setTheme(theme: Theme) {
-  current = { ...current, theme }
+  current = theme
   applyMode()
   persist(themeKey, theme)
   notify()
 }
 
-export function setAccent(accent: Accent) {
-  current = { ...current, accent }
-  applyAccent()
-  persist(accentKey, accent)
-  notify()
-}
-
 window.addEventListener('storage', (event) => {
-  if (event.key === themeKey || event.key === accentKey || event.key === null) {
-    current = readAppearance()
+  if (event.key === themeKey || event.key === null) {
+    current = readTheme()
     applyMode()
-    applyAccent()
     notify()
   }
 })

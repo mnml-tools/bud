@@ -37,7 +37,6 @@
   --accent: #121212;
   --action-border: var(--accent);
   --action-hover: color-mix(in srgb, var(--accent) 85%, white);
-  --branch-badge: #0d8a4b;
   accent-color: var(--accent);
   --control-transition: 140ms ease-out;
 }
@@ -64,7 +63,6 @@
   --sidebar: #202020;
   --focus: color-mix(in srgb, var(--accent) 35%, white);
   --action-border: #777777;
-  --branch-badge: #7bc995;
   --neutral-selected: #303030;
   --selected: var(--neutral-selected);
 }
@@ -2004,16 +2002,15 @@ html.changes-resizing * {
   padding: 0 5px;
   margin-right: 5px;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--branch-badge) 15%, var(--background));
-  color: var(--branch-badge);
+  background: color-mix(in srgb, var(--focus) 15%, var(--background));
+  color: var(--focus);
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .git-branch-row.current .git-branch-incoming {
-  background: color-mix(in srgb, var(--branch-badge) 24%, var(--background));
-  color: var(--branch-badge);
+  background: color-mix(in srgb, var(--focus) 24%, var(--background));
 }
 .git-branch-row .git-branch-incoming svg {
   color: inherit;

@@ -28,6 +28,7 @@ import { NoticeToast } from '../components/molecules/NoticeToast'
 import { ActiveIdentity } from '../components/molecules/ActiveIdentity'
 import { StartupLoading } from '../components/organisms/StartupLoading'
 import { RepositoryTabs } from '../components/organisms/RepositoryTabs'
+import { version } from '../../package.json'
 
 export function App({ request = gitRequest }: { request?: GitRequest }) {
   const workspace = useGitWorkspace(request)
@@ -84,7 +85,7 @@ export function App({ request = gitRequest }: { request?: GitRequest }) {
       footerRight={
         <>
           <ActiveIdentity workspace={workspace} onManage={() => openSettings('ssh')} />
-          <span>Bud 0.4.1</span>
+          <span>Bud {version}</span>
         </>
       }
       dialogs={

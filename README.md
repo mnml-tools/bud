@@ -88,13 +88,21 @@ Download the packages from the workflow run's **Artifacts** section. Artifact
 names include the commit SHA and downloads are retained for 14 days. Extract
 `Bud-macos-universal.app.zip` to get `Bud.app`.
 
-To publish a GitHub Release, update the versions in `package.json`,
-`package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and
-`src-tauri/tauri.conf.json`, commit the changes, then push a matching tag:
+To prepare a release, run one of these commands from the repository root:
+
+| Command | Example |
+| --- | --- |
+| `npm run version:patch` | `0.4.1` → `0.4.2` |
+| `npm run version:minor` | `0.4.1` → `0.5.0` |
+| `npm run version:major` | `0.4.1` → `1.0.0` |
+
+Each command synchronizes the npm and Cargo manifests and lockfiles with the
+Tauri configuration. The app displays the version from `package.json`.
+To publish, commit the changes, then create and push a matching tag:
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.4.2
+git push origin v0.4.2
 ```
 
 The release is published after both platform builds pass, with both packages

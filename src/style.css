@@ -79,6 +79,8 @@
   color: var(--text);
   background: var(--background);
   --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --field-focus-border: color-mix(in srgb, var(--focus) 65%, var(--control-border));
+  --field-focus-ring: color-mix(in srgb, var(--focus) 18%, transparent);
   --weight-regular: 400;
   --weight-medium: 500;
 }
@@ -133,8 +135,6 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
-input:focus-visible,
-select:focus-visible,
 [role='button']:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
@@ -770,9 +770,6 @@ header .theme-toggle svg {
   background: var(--background);
   color: var(--muted);
 }
-.repository-selector-search:focus-within {
-  border-color: var(--control-border);
-}
 .repository-selector-search input {
   width: 100%;
   min-width: 0;
@@ -884,10 +881,6 @@ header .theme-toggle svg {
   background: transparent;
   padding: 7px 0;
   outline: none;
-}
-.git-branch-search:focus-within,
-.git-history-search:focus-within {
-  border-color: var(--focus);
 }
 .git-view-switch {
   display: flex;
@@ -1377,9 +1370,6 @@ footer > span:last-child {
   background: var(--background);
   color: var(--muted);
   flex: 1;
-}
-.git-repository-search:focus-within {
-  border-color: var(--focus);
 }
 .git-repository-search input {
   background: transparent;
@@ -1908,12 +1898,6 @@ html.changes-resizing * {
   resize: none;
   overflow: auto;
 }
-.git-commit-form input:focus,
-.git-commit-form textarea:focus {
-  outline: 2px solid var(--focus);
-  border-color: var(--control-border);
-  outline-offset: -2px;
-}
 .git-commit-actions {
   display: flex;
   align-items: center;
@@ -2203,7 +2187,7 @@ html.changes-resizing * {
 }
 .settings-layout {
   display: grid;
-  grid-template-columns: 170px minmax(0, 1fr);
+  grid-template-columns: 192px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
   padding: 0 0 0 16px;
@@ -2221,6 +2205,13 @@ html.changes-resizing * {
   justify-content: flex-start;
   border: none;
   box-shadow: none;
+}
+.settings-navigation button > svg {
+  flex: 0 0 auto;
+}
+.settings-navigation button > span {
+  white-space: normal;
+  text-align: left;
 }
 .settings-navigation button[aria-current='page'] {
   color: var(--text);
@@ -2560,9 +2551,6 @@ html.changes-resizing * {
   outline: 0;
   background: transparent;
 }
-.git-switcher-search:focus-within {
-  border-color: var(--focus);
-}
 .git-switcher-results {
   max-height: min(340px, calc(100dvh - 250px));
   overflow-y: auto;
@@ -2691,4 +2679,32 @@ html.changes-resizing * {
 
 .git-menu-branch-name {
   font-weight: 700;
+}
+
+input,
+select,
+textarea,
+.repository-selector-search,
+.git-branch-search,
+.git-history-search,
+.git-repository-search,
+.git-switcher-search {
+  transition:
+    border-color var(--control-transition),
+    box-shadow var(--control-transition);
+}
+:is(input:not([type='checkbox'], [type='radio']), select, textarea):focus,
+.repository-selector-search:focus-within,
+.git-branch-search:focus-within,
+.git-history-search:focus-within,
+.git-repository-search:focus-within,
+.git-repository-switcher .git-switcher-search:focus-within {
+  border-color: var(--field-focus-border);
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 2px var(--field-focus-ring);
+}
+:is(.repository-selector-search, .git-branch-search, .git-history-search, .git-repository-search, .git-switcher-search)
+  input:focus {
+  outline: none;
+  box-shadow: none;
 }

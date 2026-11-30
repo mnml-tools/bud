@@ -1,3 +1,5 @@
+export type BranchAction = 'new' | 'delete' | 'merge' | 'checkout-remote' | 'delete-remote'
+
 export type SavedRepository = { path: string; name: string; keyId?: string; avatarColor?: string }
 
 export type SshKey = { id: string; name: string; path: string; hasPassword?: boolean }

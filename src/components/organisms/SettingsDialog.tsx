@@ -51,8 +51,8 @@ export function SettingsDialog({
                 setVisited((previous) => new Set([...previous, id]))
               }}
             >
-              <Icon size={15} />
-              {label}
+              <Icon size={15} aria-hidden="true" />
+              <span>{label}</span>
             </Button>
           ))}
         </nav>

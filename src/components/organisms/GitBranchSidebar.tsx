@@ -17,7 +17,7 @@ import { branchRows } from '../../lib/branchTree'
 import type { GitWorkspace } from '../../hooks/useGitWorkspace'
 import { ResizableSidebar } from './ResizableSidebar'
 import { Button } from '../atoms/Button'
-import type { Branch } from '../../types/git'
+import type { Branch, BranchAction } from '../../types/git'
 import { BranchContextMenu } from '../molecules/BranchContextMenu'
 import { BranchActionDialog } from './BranchActionDialog'
 import { TagContextMenu } from '../molecules/TagContextMenu'
@@ -41,7 +41,7 @@ export function GitBranchSidebar({
   const dismissTagMenu = useCallback(() => setTagMenu(null), [])
   const [deletingTag, setDeletingTag] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ branch: Branch; x: number; y: number; trigger: HTMLButtonElement } | null>(null)
-  const [action, setAction] = useState<{ branch: Branch; action: 'new' | 'delete' | 'merge' } | null>(null)
+  const [action, setAction] = useState<{ branch: Branch; action: BranchAction } | null>(null)
   const dismissMenu = useCallback(() => setMenu(null), [])
   const [expanded, setExpanded] = useState({ local: true, remote: false, tags: false })
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set())
@@ -170,16 +170,18 @@ export function GitBranchSidebar({
                         aria-pressed={!showingChanges && selected === branch.hash}
                         onClick={() => onSelect(branch.hash)}
                         onDoubleClick={() => {
-                          if (!remote && !branch.current && !workspace.busy) void workspace.checkout(branch.name)
+                          if (workspace.busy || branch.current) return
+
+                          if (remote) setAction({ branch, action: 'checkout-remote' })
+                          else void workspace.checkout(branch.name)
                         }}
                         onContextMenu={(event) => {
-                          if (remote) return
                           event.preventDefault()
                           setTagMenu(null)
                           setMenu({ branch, x: event.clientX, y: event.clientY, trigger: event.currentTarget })
                         }}
                         onKeyDown={(event) => {
-                          if (!remote && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+                          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
                             event.preventDefault()
                             const rect = event.currentTarget.getBoundingClientRect()
                             setTagMenu(null)

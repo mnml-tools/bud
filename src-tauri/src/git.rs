@@ -939,6 +939,55 @@ pub async fn git_remote(
     .map_err(|e| e.to_string())?
 }
 
+// Reverse the configured fetch refspecs so deletion targets the server branch
+// that actually produced the selected tracking ref, including renamed mappings.
+fn remote_branch_source(
+    directory: &Path,
+    remotes: &[String],
+    reference: &str,
+) -> Result<(String, String), String> {
+    let mut sources = std::collections::BTreeSet::new();
+
+    for remote in remotes.iter().filter(|remote| !remote.starts_with('-')) {
+        let Ok(specs) = git(
+            directory,
+            &["config", "--get-all", &format!("remote.{remote}.fetch")],
+        ) else {
+            continue;
+        };
+        for spec in specs.lines() {
+            let Some((source, destination)) = spec.trim_start_matches('+').split_once(':') else {
+                continue;
+            };
+            let source = match (source.split_once('*'), destination.split_once('*')) {
+                (Some((source_start, source_end)), Some((start, end))) => {
+                    let Some(name) = reference
+                        .strip_prefix(start)
+                        .and_then(|name| name.strip_suffix(end))
+                    else {
+                        continue;
+                    };
+                    format!("{source_start}{name}{source_end}")
+                }
+                (None, None) if destination == reference => source.to_owned(),
+                _ => continue,
+            };
+            if source.starts_with("refs/heads/")
+                && git(directory, &["check-ref-format", &source]).is_ok()
+            {
+                sources.insert((remote.clone(), source));
+            }
+        }
+    }
+
+    if sources.len() != 1 {
+        return Err(
+            "The selected branch does not map to a unique branch on a configured remote.".into(),
+        );
+    }
+    Ok(sources.into_iter().next().unwrap())
+}
+
 #[tauri::command]
 pub async fn git_branch_action(
     path: String,
@@ -951,6 +1000,35 @@ pub async fn git_branch_action(
     tauri::async_runtime::spawn_blocking(move || {
         let directory = root(&path)?;
         let repo = inspect(&path)?;
+        if matches!(action.as_str(), "checkout-remote" | "delete-remote") {
+            if !repo.branches.iter().any(|item| item.remote && item.name == branch) {
+                return Err("Choose an existing remote branch.".into());
+            }
+            let reference = format!("refs/remotes/{branch}");
+            let (remote, source) = remote_branch_source(&directory, &repo.remotes, &reference)?;
+            if action == "delete-remote" {
+                let mut cmd = command(Some(&directory), key.as_deref())?;
+                cmd.args(["push", "--delete", "--", &remote, &source]);
+                execute(cmd)?;
+            } else {
+                let name = source.strip_prefix("refs/heads/").unwrap();
+                if name.starts_with('-') {
+                    return Err("The remote branch name cannot be used for a local branch.".into());
+                }
+                if repo.branches.iter().any(|item| !item.remote && item.name == name) {
+                    let local_ref = format!("refs/heads/{name}");
+                    let upstreams = git(&directory, &["for-each-ref", "--format=%(refname)%09%(upstream)", &local_ref])?;
+                    if !upstreams.lines().any(|line| line.split_once('\t') == Some((&local_ref, &reference))) {
+                        return Err(format!("Local branch '{name}' already exists and does not track '{branch}'."));
+                    }
+                    git(&directory, &["switch", "--", name])?;
+                } else {
+                    git(&directory, &["switch", "--track", "-c", name, &reference])?;
+                }
+            }
+            return inspect(&path);
+        }
+
         let target = repo
             .branches
             .iter()
@@ -1656,6 +1734,92 @@ mod tests {
                 .unwrap()
                 .upstream_gone
         );
+        std::fs::remove_dir_all(temp).unwrap();
+    }
+
+    #[tokio::test]
+    async fn checks_out_and_deletes_a_remote_branch_without_deleting_its_local_branch() {
+        let temp =
+            std::env::temp_dir().join(format!("bud-remote-branch-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let server = temp.join("server");
+        let local = temp.join("local");
+        std::fs::create_dir_all(&server).unwrap();
+        std::fs::create_dir_all(&local).unwrap();
+        git(&server, &["init", "--bare", "-b", "main"]).unwrap();
+        git(&local, &["init", "-b", "main"]).unwrap();
+        git(&local, &["config", "commit.gpgsign", "false"]).unwrap();
+        git(&local, &["config", "user.name", "Bud Test"]).unwrap();
+        git(&local, &["config", "user.email", "bud@example.test"]).unwrap();
+        git(&local, &["commit", "--allow-empty", "-m", "Initial"]).unwrap();
+        git(
+            &local,
+            &["remote", "add", "upstream", server.to_str().unwrap()],
+        )
+        .unwrap();
+        git(
+            &local,
+            &[
+                "config",
+                "remote.upstream.fetch",
+                "+refs/heads/*:refs/remotes/upstream/review/*",
+            ],
+        )
+        .unwrap();
+        git(
+            &local,
+            &["push", "upstream", "HEAD:refs/heads/feature/nested"],
+        )
+        .unwrap();
+        git(&local, &["fetch", "upstream"]).unwrap();
+        let path = local.to_string_lossy().into_owned();
+        let tracking_name = "upstream/review/feature/nested";
+        let action = |name: &str| {
+            git_branch_action(
+                path.clone(),
+                tracking_name.into(),
+                name.into(),
+                None,
+                None,
+                None,
+            )
+        };
+
+        git(&local, &["branch", "feature/nested"]).unwrap();
+        assert!(action("checkout-remote").await.is_err());
+        git(&local, &["branch", "-d", "feature/nested"]).unwrap();
+        assert_eq!(
+            action("checkout-remote").await.unwrap().current_branch,
+            "feature/nested"
+        );
+        assert_eq!(
+            git(
+                &local,
+                &["rev-parse", "--symbolic-full-name", "@{upstream}"]
+            )
+            .unwrap()
+            .trim(),
+            format!("refs/remotes/{tracking_name}")
+        );
+        git(&local, &["switch", "main"]).unwrap();
+        assert_eq!(
+            action("checkout-remote").await.unwrap().current_branch,
+            "feature/nested"
+        );
+
+        let repo = action("delete-remote").await.unwrap();
+        assert_eq!(repo.current_branch, "feature/nested");
+        assert!(!repo
+            .branches
+            .iter()
+            .any(|branch| branch.name == tracking_name));
+        assert!(git(
+            &server,
+            &["show-ref", "--verify", "refs/heads/feature/nested"]
+        )
+        .is_err());
+        assert!(action("delete-remote").await.is_err());
+
         std::fs::remove_dir_all(temp).unwrap();
     }
 

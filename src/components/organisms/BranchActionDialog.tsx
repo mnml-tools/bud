@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { GitWorkspace } from '../../hooks/useGitWorkspace'
-import type { Branch } from '../../types/git'
+import type { Branch, BranchAction } from '../../types/git'
 import { GitDialog } from '../molecules/GitDialog'
 import { Button } from '../atoms/Button'
 
@@ -12,13 +12,26 @@ export function BranchActionDialog({
 }: {
   workspace: GitWorkspace
   branch: Branch
-  action: 'new' | 'delete' | 'merge'
+  action: BranchAction
   onDismiss: () => void
 }) {
   const [name, setName] = useState('')
   const [deleteOrigin, setDeleteOrigin] = useState(false)
   const [deleteFailure, setDeleteFailure] = useState<'unmerged' | 'other' | null>(null)
-  const title = { new: 'New branch', delete: 'Delete branch?', merge: 'Merge branch?' }[action]
+  const title = {
+    new: 'New branch',
+    delete: 'Delete branch?',
+    merge: 'Merge branch?',
+    'checkout-remote': 'Check out remote branch?',
+    'delete-remote': 'Delete remote branch?'
+  }[action]
+  const submitLabel = {
+    new: 'Create branch',
+    delete: 'Delete branch',
+    merge: 'Merge branch',
+    'checkout-remote': 'Check out branch',
+    'delete-remote': 'Delete remote branch'
+  }[action]
   const busy = !!workspace.busy
   const canForceDelete =
     action === 'delete' &&
@@ -81,6 +94,15 @@ export function BranchActionDialog({
               </label>
             )}
           </>
+        ) : action === 'checkout-remote' ? (
+          <p>
+            Switch to a local branch that tracks <strong>{branch.name}</strong>. Bud will create the local branch if
+            needed.
+          </p>
+        ) : action === 'delete-remote' ? (
+          <p>
+            Delete <strong>{branch.name}</strong> from the remote repository? Any local branch will be kept.
+          </p>
         ) : (
           <p>
             Merge <strong>{branch.name}</strong> into <strong>{workspace.repository!.currentBranch}</strong>?
@@ -92,10 +114,10 @@ export function BranchActionDialog({
           </Button>
           <Button
             type="submit"
-            className={action === 'delete' ? 'git-discard-action' : 'primary'}
+            className={action === 'delete' || action === 'delete-remote' ? 'git-discard-action' : 'primary'}
             disabled={busy || (action === 'new' && !name.trim())}
           >
-            {action === 'new' ? 'Create branch' : action === 'delete' ? 'Delete branch' : 'Merge branch'}
+            {submitLabel}
           </Button>
           {canForceDelete && (
             <Button type="button" className="git-discard-action" disabled={busy} onClick={() => void submit(true)}>

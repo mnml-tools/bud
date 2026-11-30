@@ -3,7 +3,7 @@ import { Channel, isTauri } from '@tauri-apps/api/core'
 import { loadRepositoryTabs, parseRepositoryTabs } from '../lib/repositoryTabs'
 import type { GitRequest } from '../services/git'
 import { loadHistory, openRepository } from '../services/git'
-import type { History, Repository, SavedRepository, SshKey } from '../types/git'
+import type { BranchAction, History, Repository, SavedRepository, SshKey } from '../types/git'
 
 function readSaved<T>(key: string, fallback: T): T {
   try {
@@ -447,15 +447,20 @@ export function useGitWorkspace(request: GitRequest) {
 
   const branchAction = async (
     branch: string,
-    action: 'new' | 'delete' | 'force-delete' | 'merge',
+    action: BranchAction | 'force-delete',
     name?: string,
     deleteOrigin = false
   ) => {
     let unmerged = false
     const success = await run(
-      { new: 'Creating branch', delete: 'Deleting branch', 'force-delete': 'Deleting branch', merge: 'Merging branch' }[
-        action
-      ],
+      {
+        new: 'Creating branch',
+        delete: 'Deleting branch',
+        'force-delete': 'Deleting branch',
+        merge: 'Merging branch',
+        'checkout-remote': 'Checking out remote branch',
+        'delete-remote': 'Deleting remote branch'
+      }[action],
       async () => {
         if (!repository) return
 

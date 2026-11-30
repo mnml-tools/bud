@@ -18,10 +18,10 @@ Bud lets you open or clone repositories, explore branches, and follow a colourfu
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/bud-screenshot-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/bud-screenshot-light.png">
-  <img src="docs/bud-screenshot-light.png" alt="Bud desktop workspace showing a Git repository, branches, and commit history">
+  <img src="docs/bud-screenshot-light.png" alt="Bud workspace showing repository tabs, branch and tag navigation, and a colour-coded commit graph">
 </picture>
 
-View screenshots in [light mode](docs/bud-screenshot-light.png) or [dark mode](docs/bud-screenshot-dark.png).
+The screenshots show the same sample repository in [light mode](docs/bud-screenshot-light.png) and [dark mode](docs/bud-screenshot-dark.png).
 
 > [!IMPORTANT]
 > **A note on AI use:** I’m against the blind use of AI and generally oppose generating large portions of code with it. That said, I used AI-generated code to build Bud: I wanted a custom tool for myself and chose to experiment with how quickly AI could help me build it. This was also a chance to study these tools from a user’s perspective, how they work, how to communicate with them, and how to use them to implement features. I want to understand this technology and keep up with it, even if I don’t use it every day.
@@ -34,7 +34,7 @@ View screenshots in [light mode](docs/bud-screenshot-light.png) or [dark mode](d
 - **Review changes** and stage files before committing. Write a commit message yourself or explicitly request an editable AI draft from a configured OpenAI-compatible provider. AI is disabled by default; see the [frontend architecture guide](docs/architecture.md#optional-ai-commit-drafts) for configuration and data handling.
 - **Fetch and push** using a selected remote and SSH identity. Network operations run only when requested. Push asks for confirmation and pushes only the current branch, without force.
 - **Manage SSH identities** by registering existing private keys, choosing a default for new repositories, and selecting an identity per repository. Saved key passwords stay in your operating system’s credential store.
-- **Make it yours** with Light or Dark mode and five accent colours. Bud remembers your appearance settings and repository view. New installations default to green.
+- **Choose light or dark mode.** Bud remembers your theme and repository view. Controls use a black accent, while avatars, commit graph lanes, and history badges retain their colours.
 
 ## Run locally
 

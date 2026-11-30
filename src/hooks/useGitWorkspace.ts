@@ -3,7 +3,7 @@ import { Channel, isTauri } from '@tauri-apps/api/core'
 import { loadRepositoryTabs, parseRepositoryTabs } from '../lib/repositoryTabs'
 import type { GitRequest } from '../services/git'
 import { loadHistory, openRepository } from '../services/git'
-import type { History, Repository, SavedRepository, SshKey } from '../types/git'
+import type { Branch, History, Repository, SavedRepository, SshKey } from '../types/git'
 
 function readSaved<T>(key: string, fallback: T): T {
   try {
@@ -445,6 +445,39 @@ export function useGitWorkspace(request: GitRequest) {
     return diverged ? 'diverged' : success
   }
 
+  const updateRebase = (label: string, command: string, args: Record<string, unknown>) =>
+    run(label, async () => {
+      if (!repository) return
+
+      try {
+        const repo = await request<Repository>(command, { path: repository.path, ...args })
+        setRepository(repo)
+        setHistory(await loadHistory(request, repo.path, limit.current))
+      } catch (error) {
+        const repo = await openRepository(request, repository.path)
+        setRepository(repo)
+        setHistory(await loadHistory(request, repo.path, limit.current))
+        throw error
+      }
+    })
+
+  const startRebase = (branch: Branch) =>
+    updateRebase('Rebasing', 'git_rebase_start', { branch: branch.name, remote: branch.remote })
+
+  const rebaseAction = (action: 'continue' | 'abort' | 'skip' | 'upstream' | 'replayed' | 'stage', file?: string) =>
+    updateRebase(
+      {
+        continue: 'Continuing rebase',
+        abort: 'Aborting rebase',
+        skip: 'Skipping commit',
+        upstream: 'Resolving conflict',
+        replayed: 'Resolving conflict',
+        stage: 'Staging resolution'
+      }[action],
+      'git_rebase_action',
+      { action, file: file ?? null }
+    )
+
   const branchAction = async (
     branch: string,
     action: 'new' | 'delete' | 'force-delete' | 'merge',
@@ -665,6 +698,8 @@ export function useGitWorkspace(request: GitRequest) {
     checkoutCommit,
     remoteAction,
     branchAction,
+    startRebase,
+    rebaseAction,
     deleteTag,
     pushTag,
     createTag,

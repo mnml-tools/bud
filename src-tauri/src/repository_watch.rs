@@ -23,6 +23,15 @@ fn relevant(event: &Event) -> bool {
             || relative == Path::new("config")
             || relative == Path::new("packed-refs")
             || relative.starts_with("refs")
+            || relative.starts_with("rebase-merge")
+            || relative.starts_with("rebase-apply")
+            || (relative.starts_with("worktrees")
+                && relative.components().nth(2).is_some_and(|component| {
+                    matches!(
+                        component.as_os_str().to_str(),
+                        Some("rebase-merge" | "rebase-apply")
+                    )
+                }))
             || (relative.starts_with("worktrees")
                 && matches!(
                     relative.file_name().and_then(|name| name.to_str()),

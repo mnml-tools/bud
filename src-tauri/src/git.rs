@@ -14,6 +14,7 @@ pub struct Repository {
     name: String,
     current_branch: String,
     dirty: bool,
+    rebasing: bool,
     changes: Vec<ChangedFile>,
     branches: Vec<Branch>,
     tags: Vec<Tag>,
@@ -234,6 +235,27 @@ fn github_repository(remote: &str) -> Option<String> {
     Some(path.to_owned())
 }
 
+fn rebase_in_progress(directory: &Path) -> Result<bool, String> {
+    let paths = git(
+        directory,
+        &[
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            "rebase-merge",
+            "--git-path",
+            "rebase-apply",
+        ],
+    )?;
+    Ok(paths
+        .lines()
+        .any(|path| Path::new(path).join("head-name").is_file()))
+}
+
+fn unmerged_status(status: &str) -> bool {
+    matches!(status, "DD" | "AU" | "UD" | "UA" | "DU" | "AA" | "UU")
+}
+
 fn inspect(path: &str) -> Result<Repository, String> {
     let directory = root(path)?;
     let branch = git(&directory, &["symbolic-ref", "--quiet", "--short", "HEAD"])
@@ -349,6 +371,7 @@ fn inspect(path: &str) -> Result<Repository, String> {
         path: directory.to_string_lossy().into_owned(),
         current_branch: branch.trim().into(),
         dirty: !changes.is_empty(),
+        rebasing: rebase_in_progress(&directory)?,
         changes,
         branches,
         tags,
@@ -921,19 +944,148 @@ pub async fn git_remote(
             }
             _ => return Err("Unsupported Git action.".into()),
         }
-        execute(cmd).map_err(|error| {
-            if action == "pull" && error.contains("Not possible to fast-forward") {
+        if let Err(error) = execute(cmd) {
+            if action == "pull-rebase"
+                && rebase_in_progress(&directory)?
+                && !git(&directory, &["ls-files", "--unmerged"])?.is_empty()
+            {
+                return Ok("Rebase paused for conflict resolution.".into());
+            }
+            return Err(if action == "pull" && error.contains("Not possible to fast-forward") {
                 format!("PULL_DIVERGED: {error}")
             } else {
                 error
-            }
-        })?;
+            });
+        }
         Ok(match action.as_str() {
             "fetch" => "Remote branches updated.",
             "pull" | "pull-merge" | "pull-rebase" => "Branch pulled successfully.",
             _ => "Branch pushed successfully.",
         }
         .into())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// A rebase that pauses at a conflict is a usable repository state.
+fn rebase_result(path: &str, result: Result<String, String>) -> Result<Repository, String> {
+    let repo = inspect(path)?;
+    if repo.rebasing
+        && repo
+            .changes
+            .iter()
+            .any(|file| unmerged_status(&file.status))
+    {
+        return Ok(repo);
+    }
+    result?;
+    Ok(repo)
+}
+
+#[tauri::command]
+pub async fn git_rebase_start(
+    path: String,
+    branch: String,
+    remote: bool,
+) -> Result<Repository, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let directory = root(&path)?;
+        let repo = inspect(&path)?;
+        if repo.rebasing {
+            return Err("Finish the current rebase first.".into());
+        }
+        if repo.current_branch == "Detached HEAD" {
+            return Err("Switch to a local branch before rebasing.".into());
+        }
+        if !repo
+            .branches
+            .iter()
+            .any(|item| item.name == branch && item.remote == remote && !item.current)
+        {
+            return Err("Choose a different branch to rebase onto.".into());
+        }
+        let namespace = if remote { "remotes" } else { "heads" };
+        let reference = format!("refs/{namespace}/{branch}");
+        rebase_result(
+            &path,
+            git(&directory, &["rebase", "--no-autostash", "--", &reference]),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn git_rebase_action(
+    path: String,
+    action: String,
+    file: Option<String>,
+) -> Result<Repository, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let directory = root(&path)?;
+        if !rebase_in_progress(&directory)? {
+            return Err("There is no rebase in progress.".into());
+        }
+        match action.as_str() {
+            "continue" | "skip" => {
+                if action == "continue" && !git(&directory, &["ls-files", "--unmerged"])?.is_empty()
+                {
+                    return Err("Resolve and stage all conflicted files before continuing.".into());
+                }
+                let mut cmd = command(Some(&directory), None)?;
+                cmd.env("GIT_EDITOR", "true").args([
+                    "rebase",
+                    if action == "continue" {
+                        "--continue"
+                    } else {
+                        "--skip"
+                    },
+                ]);
+                return rebase_result(&path, execute(cmd));
+            }
+            "abort" => {
+                git(&directory, &["rebase", "--abort"])?;
+            }
+            "upstream" | "replayed" | "stage" => {
+                let file = file.ok_or("Choose a conflicted file.")?;
+                let files = selected_changes(&directory, &[file.clone()])?;
+                if !unmerged_status(&files[0].status) {
+                    return Err("This file is no longer conflicted.".into());
+                }
+                if action != "stage" {
+                    let (stage, side) = if action == "upstream" {
+                        ("2", "--ours")
+                    } else {
+                        ("3", "--theirs")
+                    };
+                    let entries = git(
+                        &directory,
+                        &[
+                            "--literal-pathspecs",
+                            "ls-files",
+                            "--unmerged",
+                            "-z",
+                            "--",
+                            &file,
+                        ],
+                    )?;
+                    let has_side = entries.split('\0').any(|entry| {
+                        entry.split_once('\t').is_some_and(|(metadata, path)| {
+                            path == file && metadata.split_whitespace().nth(2) == Some(stage)
+                        })
+                    });
+                    if !has_side {
+                        file_command(&directory, &["rm", "-f"], &files)?;
+                        return inspect(&path);
+                    }
+                    file_command(&directory, &["checkout", side], &files)?;
+                }
+                file_command(&directory, &["add", "-A"], &files)?;
+            }
+            _ => return Err("Unsupported rebase action.".into()),
+        }
+        inspect(&path)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1656,6 +1808,90 @@ mod tests {
                 .unwrap()
                 .upstream_gone
         );
+        std::fs::remove_dir_all(temp).unwrap();
+    }
+
+    #[tokio::test]
+    async fn rebase_pauses_resolves_and_can_abort() {
+        let temp = std::env::temp_dir().join(format!("bud-rebase-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+        git(&temp, &["init", "-b", "main"]).unwrap();
+        git(&temp, &["config", "commit.gpgsign", "false"]).unwrap();
+        git(&temp, &["config", "user.name", "Bud Test"]).unwrap();
+        git(&temp, &["config", "user.email", "bud@example.test"]).unwrap();
+        let notes = temp.join("notes.txt");
+        let retired = temp.join("retired.txt");
+        std::fs::write(&notes, "base\n").unwrap();
+        std::fs::write(&retired, "base\n").unwrap();
+        git(&temp, &["add", "."]).unwrap();
+        git(&temp, &["commit", "-m", "Initial"]).unwrap();
+        git(&temp, &["switch", "-c", "feature"]).unwrap();
+        std::fs::write(&notes, "feature\n").unwrap();
+        std::fs::write(&retired, "feature\n").unwrap();
+        git(&temp, &["commit", "-am", "Feature"]).unwrap();
+        let original_head = git(&temp, &["rev-parse", "HEAD"]).unwrap();
+        git(&temp, &["switch", "main"]).unwrap();
+        std::fs::write(&notes, "main\n").unwrap();
+        std::fs::remove_file(&retired).unwrap();
+        git(&temp, &["commit", "-am", "Main"]).unwrap();
+        git(&temp, &["switch", "feature"]).unwrap();
+        git(&temp, &["update-ref", "refs/remotes/origin/main", "main"]).unwrap();
+
+        let path = temp.to_string_lossy().into_owned();
+        let action = |name: &str, file: Option<&str>| {
+            git_rebase_action(path.clone(), name.into(), file.map(str::to_owned))
+        };
+        assert!(git_rebase_start(path.clone(), "feature".into(), false)
+            .await
+            .is_err());
+
+        let paused = git_rebase_start(path.clone(), "origin/main".into(), true)
+            .await
+            .unwrap();
+        assert!(paused.rebasing);
+        assert_eq!(
+            paused
+                .changes
+                .iter()
+                .filter(|file| unmerged_status(&file.status))
+                .count(),
+            2
+        );
+        assert!(action("continue", None).await.is_err());
+        assert!(!action("abort", None).await.unwrap().rebasing);
+        assert_eq!(git(&temp, &["rev-parse", "HEAD"]).unwrap(), original_head);
+        assert_eq!(std::fs::read_to_string(&retired).unwrap(), "feature\n");
+
+        assert!(
+            git_rebase_start(path.clone(), "main".into(), false)
+                .await
+                .unwrap()
+                .rebasing
+        );
+        action("upstream", Some("retired.txt")).await.unwrap();
+        assert!(!retired.exists());
+        action("replayed", Some("notes.txt")).await.unwrap();
+        assert_eq!(std::fs::read_to_string(&notes).unwrap(), "feature\n");
+        let completed = action("continue", None).await.unwrap();
+        assert!(!completed.rebasing);
+        assert_eq!(completed.current_branch, "feature");
+        assert!(!completed.dirty);
+        git(&temp, &["merge-base", "--is-ancestor", "main", "HEAD"]).unwrap();
+        assert!(action("skip", None).await.is_err());
+
+        git(&temp, &["reset", "--hard", original_head.trim()]).unwrap();
+        assert!(
+            git_rebase_start(path.clone(), "main".into(), false)
+                .await
+                .unwrap()
+                .rebasing
+        );
+        std::fs::write(&notes, "combined\n").unwrap();
+        action("stage", Some("notes.txt")).await.unwrap();
+        assert!(!action("skip", None).await.unwrap().rebasing);
+        assert_eq!(std::fs::read_to_string(&notes).unwrap(), "main\n");
+
         std::fs::remove_dir_all(temp).unwrap();
     }
 

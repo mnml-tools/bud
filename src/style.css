@@ -1591,7 +1591,8 @@ select,
 }
 
 .git-changes-pane,
-.git-commit-diff-panel {
+.git-commit-diff-panel,
+.git-rebase-pane {
   --change-added: #27814a;
   --change-modified: #a37b12;
   --change-removed: #c44b46;
@@ -1604,7 +1605,8 @@ select,
   overflow: hidden;
 }
 :root[data-theme='dark'] .git-changes-pane,
-:root[data-theme='dark'] .git-commit-diff-panel {
+:root[data-theme='dark'] .git-commit-diff-panel,
+:root[data-theme='dark'] .git-rebase-pane {
   --change-added: #7bc995;
   --change-modified: #dfbd59;
   --change-removed: #ef9690;
@@ -2707,4 +2709,63 @@ textarea,
   input:focus {
   outline: none;
   box-shadow: none;
+}
+
+.git-rebase-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.git-rebase-heading,
+.git-rebase-file-heading {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.git-rebase-heading p,
+.git-rebase-file-heading p {
+  margin: 4px 0;
+}
+.git-rebase-files {
+  display: grid;
+  grid-template-columns: minmax(120px, 28%) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.git-rebase-list,
+.git-rebase-preview {
+  overflow: auto;
+}
+.git-rebase-list {
+  padding: 8px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+.git-rebase-list button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
+}
+.git-rebase-list button:hover,
+.git-rebase-list button[aria-pressed='true'] {
+  background: var(--neutral-selected);
+}
+.git-rebase-file-heading strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.git-rebase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.git-rebase-footer {
+  margin-top: auto;
+  justify-content: flex-end;
+  padding: 12px;
+  border-top: 1px solid var(--border);
 }

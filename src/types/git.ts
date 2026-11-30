@@ -16,6 +16,7 @@ export type Repository = {
   name: string
   currentBranch: string
   dirty: boolean
+  rebasing?: boolean
   changes?: { path: string; status: string; originalPath: string | null }[]
   tags?: { name: string; hash: string }[]
   branches: Branch[]

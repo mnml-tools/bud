@@ -18,6 +18,7 @@ import { GitDialog } from '../components/molecules/GitDialog'
 import { GitBranchSidebar } from '../components/organisms/GitBranchSidebar'
 import { CommitHistory } from '../components/organisms/CommitHistory'
 import { PullDivergedDialog } from '../components/organisms/PullDivergedDialog'
+import { RebasePane } from '../components/organisms/RebasePane'
 import { RepositoryChanges } from '../components/organisms/RepositoryChanges'
 
 export function GitWorkspacePage({
@@ -37,6 +38,7 @@ export function GitWorkspacePage({
   const [pullDiverged, setPullDiverged] = useState(false)
   const filterRef = useRef<HTMLInputElement>(null)
   const disabled = !!workspace.busy
+  const rebasing = !!repo.rebasing
   const incomingCommits = repo.branches.find((branch) => branch.current)?.incomingCommits ?? 0
 
   useShortcut(refreshRepositoryShortcut, !disabled, () => void workspace.refresh())
@@ -48,7 +50,8 @@ export function GitWorkspacePage({
       <div className="git-toolbar">
         <div className="git-view-switch" role="group" aria-label="Repository view">
           <Button
-            aria-pressed={!showingChanges}
+            disabled={rebasing}
+            aria-pressed={!rebasing && !showingChanges}
             onClick={() => {
               setShowingChanges(false)
               setSelected('')
@@ -57,7 +60,11 @@ export function GitWorkspacePage({
             <GitCommitHorizontal size={13} />
             Commit history
           </Button>
-          <Button aria-pressed={showingChanges} onClick={() => setShowingChanges(true)}>
+          <Button
+            disabled={rebasing}
+            aria-pressed={!rebasing && showingChanges}
+            onClick={() => setShowingChanges(true)}
+          >
             <Files size={13} />
             All changes
             <span className={`git-push-badge${repo.changes?.length ? '' : ' neutral'}`}>
@@ -67,7 +74,7 @@ export function GitWorkspacePage({
         </div>
         <div className="git-remote-actions">
           <Button
-            disabled={disabled || !repo.remotes.includes('origin')}
+            disabled={disabled || rebasing || !repo.remotes.includes('origin')}
             title="Check origin for updates without changing local files"
             onClick={() => void workspace.remoteAction('fetch')}
           >
@@ -75,7 +82,9 @@ export function GitWorkspacePage({
             Fetch
           </Button>
           <Button
-            disabled={disabled || !repo.remotes.includes('origin') || repo.currentBranch === 'Detached HEAD'}
+            disabled={
+              disabled || rebasing || !repo.remotes.includes('origin') || repo.currentBranch === 'Detached HEAD'
+            }
             title="Apply changes from origin to the current branch"
             onClick={async () => {
               if ((await workspace.remoteAction('pull')) === 'diverged') setPullDiverged(true)
@@ -90,7 +99,7 @@ export function GitWorkspacePage({
             )}
           </Button>
           <Button
-            disabled={disabled || !workspace.remote || repo.currentBranch === 'Detached HEAD'}
+            disabled={disabled || rebasing || !workspace.remote || repo.currentBranch === 'Detached HEAD'}
             onClick={() => setPush(true)}
           >
             <ArrowUpFromLine size={13} />
@@ -104,7 +113,7 @@ export function GitWorkspacePage({
         </div>
         <span className="git-current-branch">
           <GitBranch size={13} />
-          {repo.currentBranch}
+          {rebasing ? 'Rebase in progress' : repo.currentBranch}
         </span>
         <div className="git-toolbar-spacer" />
         <Button
@@ -129,7 +138,9 @@ export function GitWorkspacePage({
           }}
         />
         <div className="git-main">
-          {showingChanges ? (
+          {rebasing ? (
+            <RebasePane key={repo.path} workspace={workspace} />
+          ) : showingChanges ? (
             <RepositoryChanges workspace={workspace} onOpenAiSettings={onOpenAiSettings} />
           ) : (
             <CommitHistory

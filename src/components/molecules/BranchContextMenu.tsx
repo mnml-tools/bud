@@ -10,7 +10,7 @@ type Props = {
   trigger: HTMLButtonElement
   busy: boolean
   onDismiss: () => void
-  onAction: (action: 'checkout' | 'new' | 'delete' | 'merge') => void
+  onAction: (action: 'checkout' | 'new' | 'delete' | 'merge' | 'rebase') => void
 }
 
 export function BranchContextMenu({ branch, currentBranch, x, y, trigger, busy, onDismiss, onAction }: Props) {
@@ -24,34 +24,60 @@ export function BranchContextMenu({ branch, currentBranch, x, y, trigger, busy, 
       className="git-file-context-menu git-branch-context-menu"
       style={{
         left: Math.max(4, Math.min(x, window.innerWidth - 268)),
-        top: Math.max(4, Math.min(y, window.innerHeight - 150))
+        top: Math.max(4, Math.min(y, window.innerHeight - (branch.remote ? 40 : 172)))
       }}
     >
+      {!branch.remote && (
+        <>
+          {!branch.current && (
+            <button
+              role="menuitem"
+              title={`Change to ${branch.name}`}
+              disabled={busy}
+              onClick={() => onAction('checkout')}
+            >
+              <span>
+                Change to <span className="git-menu-branch-name">{branch.name}</span>
+              </span>
+            </button>
+          )}
+          <button role="menuitem" disabled={busy} onClick={() => onAction('new')}>
+            New branch
+          </button>
+          {!branch.current && (
+            <button
+              role="menuitem"
+              title={`Merge into ${currentBranch}`}
+              disabled={busy}
+              onClick={() => onAction('merge')}
+            >
+              <span>
+                Merge into <span className="git-menu-branch-name">{currentBranch}</span>
+              </span>
+            </button>
+          )}
+          <button
+            role="menuitem"
+            className="git-discard-action"
+            disabled={busy || branch.current}
+            onClick={() => onAction('delete')}
+          >
+            Delete branch
+          </button>
+        </>
+      )}
       {!branch.current && (
-        <button role="menuitem" title={`Change to ${branch.name}`} disabled={busy} onClick={() => onAction('checkout')}>
+        <button
+          role="menuitem"
+          title={`Rebase from ${branch.name}`}
+          disabled={busy || currentBranch === 'Detached HEAD'}
+          onClick={() => onAction('rebase')}
+        >
           <span>
-            Change to <span className="git-menu-branch-name">{branch.name}</span>
+            Rebase from <span className="git-menu-branch-name">{branch.name}</span>
           </span>
         </button>
       )}
-      <button role="menuitem" disabled={busy} onClick={() => onAction('new')}>
-        New branch
-      </button>
-      {!branch.current && (
-        <button role="menuitem" title={`Merge into ${currentBranch}`} disabled={busy} onClick={() => onAction('merge')}>
-          <span>
-            Merge into <span className="git-menu-branch-name">{currentBranch}</span>
-          </span>
-        </button>
-      )}
-      <button
-        role="menuitem"
-        className="git-discard-action"
-        disabled={busy || branch.current}
-        onClick={() => onAction('delete')}
-      >
-        Delete branch
-      </button>
     </div>,
     document.body
   )

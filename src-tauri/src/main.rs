@@ -57,6 +57,8 @@ fn main() {
             git::git_checkout,
             git::git_checkout_commit,
             git::git_branch_action,
+            git::git_rebase_start,
+            git::git_rebase_action,
             git::git_delete_tag,
             git::git_push_tag,
             git::git_create_tag,

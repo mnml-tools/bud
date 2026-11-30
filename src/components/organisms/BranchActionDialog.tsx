@@ -12,13 +12,15 @@ export function BranchActionDialog({
 }: {
   workspace: GitWorkspace
   branch: Branch
-  action: 'new' | 'delete' | 'merge'
+  action: 'new' | 'delete' | 'merge' | 'rebase'
   onDismiss: () => void
 }) {
   const [name, setName] = useState('')
   const [deleteOrigin, setDeleteOrigin] = useState(false)
   const [deleteFailure, setDeleteFailure] = useState<'unmerged' | 'other' | null>(null)
-  const title = { new: 'New branch', delete: 'Delete branch?', merge: 'Merge branch?' }[action]
+  const title = { new: 'New branch', delete: 'Delete branch?', merge: 'Merge branch?', rebase: 'Rebase branch?' }[
+    action
+  ]
   const busy = !!workspace.busy
   const canForceDelete =
     action === 'delete' &&
@@ -28,7 +30,10 @@ export function BranchActionDialog({
   const submit = async (force = false) => {
     if (busy || (action === 'new' && !name.trim()) || (force && !canForceDelete)) return
 
-    const result = await workspace.branchAction(branch.name, force ? 'force-delete' : action, name.trim(), deleteOrigin)
+    const result =
+      action === 'rebase'
+        ? await workspace.startRebase(branch)
+        : await workspace.branchAction(branch.name, force ? 'force-delete' : action, name.trim(), deleteOrigin)
     if (result === true) onDismiss()
     else if (action === 'delete' && !force) setDeleteFailure(result === 'unmerged' ? 'unmerged' : 'other')
   }
@@ -81,6 +86,11 @@ export function BranchActionDialog({
               </label>
             )}
           </>
+        ) : action === 'rebase' ? (
+          <p>
+            Replay the commits on <strong>{workspace.repository!.currentBranch}</strong> on top of{' '}
+            <strong>{branch.name}</strong>? This rewrites the commits being replayed.
+          </p>
         ) : (
           <p>
             Merge <strong>{branch.name}</strong> into <strong>{workspace.repository!.currentBranch}</strong>?
@@ -95,7 +105,7 @@ export function BranchActionDialog({
             className={action === 'delete' ? 'git-discard-action' : 'primary'}
             disabled={busy || (action === 'new' && !name.trim())}
           >
-            {action === 'new' ? 'Create branch' : action === 'delete' ? 'Delete branch' : 'Merge branch'}
+            {{ new: 'Create branch', delete: 'Delete branch', merge: 'Merge branch', rebase: 'Rebase' }[action]}
           </Button>
           {canForceDelete && (
             <Button type="button" className="git-discard-action" disabled={busy} onClick={() => void submit(true)}>

@@ -1038,13 +1038,18 @@ pub async fn git_branch_action(
             .ok_or("Choose a local branch.")?;
         let reference = format!("refs/heads/{branch}");
         match action.as_str() {
-            "new" => {
+            "new" | "rename" => {
                 let name = name.ok_or("Enter a branch name.")?;
                 if name.starts_with('-') || name.trim() != name || name.is_empty() {
                     return Err("Enter a valid branch name.".into());
                 }
                 git(&directory, &["check-ref-format", "--branch", &name])?;
-                git(&directory, &["switch", "-c", &name, &reference])?;
+                if action == "rename" {
+                    git(&directory, &["check-ref-format", &format!("refs/heads/{name}")])?;
+                    git(&directory, &["branch", "-m", "--", &branch, &name])?;
+                } else {
+                    git(&directory, &["switch", "-c", &name, &reference])?;
+                }
             }
             "delete" | "force-delete" => {
                 if target.current {
@@ -1822,6 +1827,47 @@ mod tests {
         .is_err());
         assert!(action("delete-remote").await.is_err());
 
+        std::fs::remove_dir_all(temp).unwrap();
+    }
+
+    #[tokio::test]
+    async fn renames_local_branches_without_overwriting_existing_branches() {
+        let temp = std::env::temp_dir().join(format!("bud-rename-branch-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+        git(&temp, &["init", "-b", "main"]).unwrap();
+        git(&temp, &["config", "commit.gpgsign", "false"]).unwrap();
+        git(&temp, &["config", "user.name", "Bud Test"]).unwrap();
+        git(&temp, &["config", "user.email", "bud@example.test"]).unwrap();
+        git(&temp, &["commit", "--allow-empty", "-m", "Initial"]).unwrap();
+        git(&temp, &["branch", "feature"]).unwrap();
+        git(&temp, &["config", "branch.feature.description", "In progress"]).unwrap();
+        let rename = |branch: &str, name: &str| {
+            git_branch_action(
+                temp.to_string_lossy().into_owned(),
+                branch.into(),
+                "rename".into(),
+                Some(name.into()),
+                None,
+                None,
+            )
+        };
+
+        assert!(rename("feature", "main").await.is_err());
+        assert!(rename("feature", "invalid name").await.is_err());
+        let repo = rename("feature", "feature/renamed").await.unwrap();
+        assert_eq!(repo.current_branch, "main");
+        assert!(!repo.branches.iter().any(|branch| branch.name == "feature"));
+        assert_eq!(
+            git(&temp, &["config", "branch.feature/renamed.description"])
+                .unwrap()
+                .trim(),
+            "In progress"
+        );
+
+        let repo = rename("main", "trunk").await.unwrap();
+        assert_eq!(repo.current_branch, "trunk");
+        assert!(!repo.branches.iter().any(|branch| branch.name == "main"));
         std::fs::remove_dir_all(temp).unwrap();
     }
 

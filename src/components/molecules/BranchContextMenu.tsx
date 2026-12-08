@@ -24,7 +24,7 @@ export function BranchContextMenu({ branch, currentBranch, x, y, trigger, busy, 
       className="git-file-context-menu git-branch-context-menu"
       style={{
         left: Math.max(4, Math.min(x, window.innerWidth - 268)),
-        top: Math.max(4, Math.min(y, window.innerHeight - 150))
+        top: Math.max(4, Math.min(y, window.innerHeight - (branch.remote ? 150 : 180)))
       }}
     >
       {branch.remote ? (
@@ -57,6 +57,9 @@ export function BranchContextMenu({ branch, currentBranch, x, y, trigger, busy, 
           )}
           <button role="menuitem" disabled={busy} onClick={() => onAction('new')}>
             New branch
+          </button>
+          <button role="menuitem" disabled={busy} onClick={() => onAction('rename')}>
+            Rename branch
           </button>
           {!branch.current && (
             <button

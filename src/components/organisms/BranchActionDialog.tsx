@@ -15,11 +15,15 @@ export function BranchActionDialog({
   action: BranchAction
   onDismiss: () => void
 }) {
-  const [name, setName] = useState('')
+  const renaming = action === 'rename'
+  const needsName = action === 'new' || renaming
+  const [name, setName] = useState(renaming ? branch.name : '')
+  const [renameFailed, setRenameFailed] = useState(false)
   const [deleteOrigin, setDeleteOrigin] = useState(false)
   const [deleteFailure, setDeleteFailure] = useState<'unmerged' | 'other' | null>(null)
   const title = {
     new: 'New branch',
+    rename: 'Rename branch',
     delete: 'Delete branch?',
     merge: 'Merge branch?',
     'checkout-remote': 'Check out remote branch?',
@@ -27,22 +31,26 @@ export function BranchActionDialog({
   }[action]
   const submitLabel = {
     new: 'Create branch',
+    rename: 'Rename branch',
     delete: 'Delete branch',
     merge: 'Merge branch',
     'checkout-remote': 'Check out branch',
     'delete-remote': 'Delete remote branch'
   }[action]
   const busy = !!workspace.busy
+  const trimmedName = name.trim()
+  const invalidName = needsName && (!trimmedName || (renaming && trimmedName === branch.name))
   const canForceDelete =
     action === 'delete' &&
     deleteFailure !== null &&
     workspace.repository!.branches.some((item) => !item.remote && !item.current && item.name === branch.name)
 
   const submit = async (force = false) => {
-    if (busy || (action === 'new' && !name.trim()) || (force && !canForceDelete)) return
+    if (busy || invalidName || (force && !canForceDelete)) return
 
-    const result = await workspace.branchAction(branch.name, force ? 'force-delete' : action, name.trim(), deleteOrigin)
+    const result = await workspace.branchAction(branch.name, force ? 'force-delete' : action, trimmedName, deleteOrigin)
     if (result === true) onDismiss()
+    else if (renaming) setRenameFailed(true)
     else if (action === 'delete' && !force) setDeleteFailure(result === 'unmerged' ? 'unmerged' : 'other')
   }
 
@@ -54,22 +62,32 @@ export function BranchActionDialog({
           void submit()
         }}
       >
-        {action === 'new' ? (
+        {needsName ? (
           <>
-            <p>
-              Create and switch to a new branch from <strong>{branch.name}</strong>.
-            </p>
+            {renaming ? (
+              <p>
+                Enter a new name for local branch <strong>{branch.name}</strong>.
+              </p>
+            ) : (
+              <p>
+                Create and switch to a new branch from <strong>{branch.name}</strong>.
+              </p>
+            )}
             <label className="git-new-branch-label">
               Branch name
               <input
                 aria-label="Branch name"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  setRenameFailed(false)
+                }}
                 disabled={busy}
                 autoComplete="off"
                 required
               />
             </label>
+            {renameFailed && workspace.error && <p role="alert">{workspace.error}</p>}
           </>
         ) : action === 'delete' ? (
           <>
@@ -115,7 +133,7 @@ export function BranchActionDialog({
           <Button
             type="submit"
             className={action === 'delete' || action === 'delete-remote' ? 'git-discard-action' : 'primary'}
-            disabled={busy || (action === 'new' && !name.trim())}
+            disabled={busy || invalidName}
           >
             {submitLabel}
           </Button>

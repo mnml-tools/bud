@@ -1,4 +1,4 @@
-export type BranchAction = 'new' | 'delete' | 'merge' | 'checkout-remote' | 'delete-remote'
+export type BranchAction = 'new' | 'rename' | 'delete' | 'merge' | 'checkout-remote' | 'delete-remote'
 
 export type SavedRepository = { path: string; name: string; keyId?: string; avatarColor?: string }
 

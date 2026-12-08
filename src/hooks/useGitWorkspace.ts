@@ -464,6 +464,7 @@ export function useGitWorkspace(request: GitRequest) {
     const success = await run(
       {
         new: 'Creating branch',
+        rename: 'Renaming branch',
         delete: 'Deleting branch',
         'force-delete': 'Deleting branch',
         merge: 'Merging branch',

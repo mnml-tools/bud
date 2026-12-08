@@ -139,6 +139,7 @@ export function GitWorkspacePage({
               githubRepo={repo.githubRepo ?? undefined}
               selected={selected}
               busy={disabled}
+              autoLoad={!workspace.error}
               onMore={() => void workspace.more()}
               onCreateTag={workspace.createTag}
               canPushTags={repo.remotes.includes('origin')}

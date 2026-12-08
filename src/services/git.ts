@@ -11,5 +11,7 @@ export const gitRequest: GitRequest = (command, args) => {
 
 export const openRepository = (request: GitRequest, path: string) => request<Repository>('git_open', { path })
 
-export const loadHistory = (request: GitRequest, path: string, limit = 300) =>
-  request<History>('git_history', { path, limit })
+export const historyPageSize = 100
+
+export const loadHistory = (request: GitRequest, path: string, limit = historyPageSize, offset?: number) =>
+  request<History>('git_history', { path, limit, ...(offset === undefined ? {} : { offset }) })

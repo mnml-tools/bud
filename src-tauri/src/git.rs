@@ -745,7 +745,7 @@ pub async fn git_open(path: String) -> Result<Repository, String> {
         .map_err(|e| e.to_string())?
 }
 
-fn history(path: &str, limit: usize) -> Result<History, String> {
+fn history(path: &str, limit: usize, offset: usize) -> Result<History, String> {
     let directory = root(path)?;
     let limit = limit.max(1);
     let has_head = git(&directory, &["rev-parse", "--verify", "HEAD"]).is_ok();
@@ -756,6 +756,7 @@ fn history(path: &str, limit: usize) -> Result<History, String> {
         });
     }
     let count = format!("--max-count={}", limit.saturating_add(1));
+    let skip = format!("--skip={offset}");
     let mut args = vec![
         "log",
         "--all",
@@ -765,6 +766,7 @@ fn history(path: &str, limit: usize) -> Result<History, String> {
         "--encoding=UTF-8",
         "--decorate=short",
         &count,
+        &skip,
         "--format=%H%x00%P%x00%an%x00%ae%x00%aI%x00%s%x00%D%x00",
     ];
     if has_head {
@@ -791,8 +793,8 @@ fn history(path: &str, limit: usize) -> Result<History, String> {
 }
 
 #[tauri::command]
-pub async fn git_history(path: String, limit: usize) -> Result<History, String> {
-    tauri::async_runtime::spawn_blocking(move || history(&path, limit))
+pub async fn git_history(path: String, limit: usize, offset: Option<usize>) -> Result<History, String> {
+    tauri::async_runtime::spawn_blocking(move || history(&path, limit, offset.unwrap_or_default()))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -2170,7 +2172,7 @@ mod tests {
         std::fs::create_dir_all(&temp).unwrap();
         git(&temp, &["init", "-b", "main"]).unwrap();
         assert!(inspect(temp.to_str().unwrap()).unwrap().branches.is_empty());
-        assert!(history(temp.to_str().unwrap(), 300)
+        assert!(history(temp.to_str().unwrap(), 300, 0)
             .unwrap()
             .commits
             .is_empty());
@@ -2191,20 +2193,25 @@ mod tests {
         assert_eq!(repo.branches.len(), 2);
         assert_eq!(repo.current_branch, "main");
         assert!(!repo.dirty);
-        let page = history(temp.to_str().unwrap(), 1).unwrap();
+        let page = history(temp.to_str().unwrap(), 1, 0).unwrap();
         assert!(page.has_more);
         assert_eq!(page.commits.len(), 1);
         assert_eq!(page.commits[0].subject, "Merge feature");
         assert_eq!(page.commits[0].author_email, "bud@example.test");
         assert_eq!(page.commits[0].parents.len(), 2);
-        let full = history(temp.to_str().unwrap(), 300).unwrap();
+        let older = history(temp.to_str().unwrap(), 2, 1).unwrap();
+        assert_eq!(older.commits.len(), 2);
+        assert_eq!(older.commits[0].subject, "Feature");
+        assert_eq!(older.commits[1].subject, "First commit");
+        assert!(!older.has_more);
+        let full = history(temp.to_str().unwrap(), 300, 0).unwrap();
         assert_eq!(full.commits.len(), 3);
         assert!(!full.has_more);
         assert_eq!(full.commits[1].subject, "Feature");
         assert_eq!(full.commits[2].subject, "First commit");
         git(&temp, &["switch", "--detach"]).unwrap();
         git(&temp, &["commit", "--allow-empty", "-m", "Detached commit"]).unwrap();
-        let detached = history(temp.to_str().unwrap(), 300).unwrap();
+        let detached = history(temp.to_str().unwrap(), 300, 0).unwrap();
         assert_eq!(detached.commits[0].subject, "Detached commit");
         git(&temp, &["switch", "main"]).unwrap();
         std::fs::write(temp.join("untracked.txt"), "hello").unwrap();
@@ -2415,7 +2422,7 @@ mod tests {
             .unwrap();
         assert_eq!(repository.name, "new-project");
         assert_eq!(repository.current_branch, "main");
-        assert!(history(&repository.path, 300).unwrap().commits.is_empty());
+        assert!(history(&repository.path, 300, 0).unwrap().commits.is_empty());
         assert!(
             git_init(temp.to_string_lossy().into(), "new-project".into())
                 .await

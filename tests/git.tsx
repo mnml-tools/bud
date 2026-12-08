@@ -107,8 +107,11 @@ const request: GitRequest = async <T,>(command: string, args?: Record<string, un
   if (command === 'git_clone') return fixtureRepository(`${args!.parent}/${args!.name}`) as T
   if (command === 'git_history' && !fixtureRepository(String(args!.path)).branches.length)
     return { commits: [], hasMore: false } as T
-  if (command === 'git_history')
-    return { commits: commits.slice(0, Number(args?.limit)), hasMore: Number(args?.limit) < commits.length } as T
+  if (command === 'git_history') {
+    const offset = Number(args?.offset ?? 0)
+    const end = offset + Number(args?.limit)
+    return { commits: commits.slice(offset, end), hasMore: end < commits.length } as T
+  }
   if (command === 'git_file_diff')
     return `diff --git a/${args!.file} b/${args!.file}\n--- a/${args!.file}\n+++ b/${args!.file}\n@@ -1,3 +1,3 @@\n export function Example() {\n-  return 'before'\n+  return '${args!.staged ? 'staged' : 'working tree'}'\n }\n` as T
   if (command === 'git_file_action') {

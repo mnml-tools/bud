@@ -30,7 +30,7 @@ export function RepositoryChanges({
     storageKey: 'bud.changesSidebarWidth.v2',
     initial: 300,
     minimum: 160,
-    maximum: 300
+    maximum: 400
   })
   const changes = repository.changes ?? []
   const [tree, setTree] = useState(true)

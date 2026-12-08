@@ -902,9 +902,6 @@ header .theme-toggle svg {
 .git-branch-row:hover {
   background: var(--hover);
 }
-.git-branch-row.current {
-  background: var(--neutral-selected);
-}
 .git-branch-row > button:first-child {
   border: 0;
   background: transparent;
@@ -916,6 +913,9 @@ header .theme-toggle svg {
 .git-branch-row > button:first-child > span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.git-branch-row:not(.current, .git-branch-folder, .git-tag-row) > button:first-child > span {
+  font-weight: 300;
 }
 .git-branch-row svg {
   flex-shrink: 0;
@@ -930,7 +930,7 @@ header .theme-toggle svg {
   margin-left: auto;
 }
 .git-branch-row.current > button:first-child > span {
-  font-weight: 600;
+  font-weight: 700;
 }
 .git-main {
   flex: 1;

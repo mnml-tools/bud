@@ -27,6 +27,7 @@ export function CommitHistory({
   selected,
   busy,
   onMore,
+  autoLoad,
   onCheckout,
   onCreateTag,
   canPushTags,
@@ -42,6 +43,7 @@ export function CommitHistory({
   onCreateTag: (hash: string, name: string, pushOrigin: boolean) => Promise<boolean>
   onCheckout: (hash: string) => void
   onMore: () => void
+  autoLoad: boolean
   filterRef: React.RefObject<HTMLInputElement | null>
 }) {
   const [menu, setMenu] = useState<{ hash: string; x: number; y: number; trigger: HTMLButtonElement } | null>(null)
@@ -54,6 +56,7 @@ export function CommitHistory({
   const [focused, setFocused] = useState('')
   const [diffClosed, setDiffClosed] = useState(false)
   const viewport = useRef<HTMLDivElement>(null)
+  const loadMore = useRef<HTMLDivElement>(null)
   const graph = useMemo(() => buildCommitGraph(history.commits), [history.commits])
   const graphWidth = Math.max(54, graph.reduce((width, row) => Math.max(width, row.width), 0) * 18 + 18)
   const matching = useMemo(
@@ -72,6 +75,7 @@ export function CommitHistory({
   const headIndex = history.commits.findIndex((commit) =>
     commit.refs.split(', ').some((ref) => ref === 'HEAD' || ref.startsWith('HEAD -> '))
   )
+  const selectedIndex = history.commits.findIndex((commit) => commit.hash === selected)
   const selectedCommit = history.commits.find((commit) => commit.hash === (focused || selected))
   const start = Math.max(0, Math.floor(scroll / rowHeight) - 10)
   const end = Math.min(history.commits.length, start + Math.ceil(height / rowHeight) + 20)
@@ -87,9 +91,26 @@ export function CommitHistory({
   useEffect(() => {
     setFocused('')
     setDiffClosed(false)
-    const index = history.commits.findIndex((commit) => commit.hash === selected)
-    if (index >= 0) viewport.current?.scrollTo({ top: Math.max(0, index * rowHeight - 100) })
-  }, [selected, history.commits])
+  }, [selected])
+
+  useEffect(() => {
+    if (selectedIndex >= 0) viewport.current?.scrollTo({ top: Math.max(0, selectedIndex * rowHeight - 100) })
+  }, [selected, selectedIndex])
+
+  useEffect(() => {
+    const footer = loadMore.current
+    if (!footer || busy || !autoLoad) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) onMore()
+      },
+      { root: viewport.current, rootMargin: '0px 0px 256px 0px' }
+    )
+    observer.observe(footer)
+
+    return () => observer.disconnect()
+  }, [history.commits.length, busy, autoLoad, onMore])
 
   return (
     <section className="git-history">
@@ -118,7 +139,7 @@ export function CommitHistory({
           {matching.size} matches in loaded history. Other commits stay visible to preserve graph connections.
         </p>
       )}
-      {selected && !history.commits.some((commit) => commit.hash === selected) && (
+      {selected && selectedIndex < 0 && (
         <p className="git-search-info">This branch tip is in older history. Load more commits to reach it.</p>
       )}
       <div className="git-history-columns" style={{ gridTemplateColumns: `36px minmax(240px, 1fr) 150px 160px` }}>
@@ -275,9 +296,9 @@ export function CommitHistory({
           </div>
         )}
         {history.hasMore && (
-          <div className="git-load-more">
+          <div className="git-load-more" ref={loadMore}>
             <Button disabled={busy} onClick={onMore}>
-              {busy ? 'Loading…' : 'Load 300 more commits'}
+              {busy ? 'Loading…' : 'Load more commits'}
             </Button>
           </div>
         )}

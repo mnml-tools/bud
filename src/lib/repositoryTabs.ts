@@ -1,5 +1,5 @@
 import type { GitRequest } from '../services/git.ts'
-import { loadHistory, openRepository } from '../services/git.ts'
+import { historyPageSize, loadHistory, openRepository } from '../services/git.ts'
 
 export type RepositoryTabsState = { paths: string[]; active: string | null }
 
@@ -24,7 +24,7 @@ export async function loadRepositoryTabs(request: GitRequest, state: RepositoryT
         repository,
         history,
         remote: repository.remotes.includes('origin') ? 'origin' : (repository.remotes[0] ?? ''),
-        limit: 300
+        limit: historyPageSize
       }
     })
   )

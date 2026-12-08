@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Channel, isTauri } from '@tauri-apps/api/core'
 import { loadRepositoryTabs, parseRepositoryTabs } from '../lib/repositoryTabs'
 import type { GitRequest } from '../services/git'
-import { loadHistory, openRepository } from '../services/git'
+import { historyPageSize, loadHistory, openRepository } from '../services/git'
 import type { BranchAction, History, Repository, SavedRepository, SshKey } from '../types/git'
 
 function readSaved<T>(key: string, fallback: T): T {
@@ -38,7 +38,7 @@ export function useGitWorkspace(request: GitRequest) {
     new Map<string, { repository: Repository; history: History; remote: string; limit: number }>()
   )
   const lock = useRef(false)
-  const limit = useRef(300)
+  const limit = useRef(historyPageSize)
   const activeSaved = saved.find((item) => item.path === repository?.path)
   const activeKeyId = activeSaved?.keyId ?? defaultKey
   const activeKey = keys.find((key) => key.id === activeKeyId)
@@ -250,7 +250,7 @@ export function useGitWorkspace(request: GitRequest) {
       previous.some((item) => item.path === repo.path) ? previous : [...previous, repo]
     )
     remember(repo, keyId, avatarColor)
-    limit.current = 300
+    limit.current = historyPageSize
     setRepository(repo)
     setHistory(next)
     setRemote(repo.remotes.includes('origin') ? 'origin' : (repo.remotes[0] ?? ''))
@@ -352,12 +352,21 @@ export function useGitWorkspace(request: GitRequest) {
 
   const more = () =>
     run('Loading history', async () => {
-      if (!repository) return
+      if (!repository || !history.hasMore) return
 
-      const nextLimit = limit.current + 300
-      const next = await loadHistory(request, repository.path, nextLimit)
+      const offset = history.commits.length
+      const nextLimit = offset + historyPageSize
+      const page = await loadHistory(request, repository.path, historyPageSize + 1, offset - 1)
+      const [boundary, ...older] = page.commits
+      const loadedHashes = new Set(history.commits.map((commit) => commit.hash))
+
+      // Reload the prefix if Git history changed across the page boundary.
+      if (boundary?.hash !== history.commits.at(-1)?.hash || older.some((commit) => loadedHashes.has(commit.hash))) {
+        setHistory(await loadHistory(request, repository.path, nextLimit))
+      } else {
+        setHistory({ commits: [...history.commits, ...older], hasMore: page.hasMore })
+      }
       limit.current = nextLimit
-      setHistory(next)
     })
 
   const checkout = (branch: string) =>
